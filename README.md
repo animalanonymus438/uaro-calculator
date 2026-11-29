@@ -1,18 +1,17 @@
-# UaRO Quest EXP
+# UaRO Quest Planner (redesign mockup)
 
-A calculator for uaRO's [repeatable quests](https://wiki.uaro.net/site/repeatable-quests/): how many items or kills each level takes, the cheapest route to a target level, stock and sell prices, NPC switching, Manual +100% timing and its Poring Coin cost, Full journey with rebirth, and several characters at once.
+A redesign mockup of the uaRO repeatable-quest EXP calculator: plan modes in the top bar, a setup rail, the route as a timeline with Manual pills, a shopping list, a prices and stock drawer, and a step-by-step guide (button **Guide**).
 
-It is one self-contained file (`index.html`): all code, data and icons are inside it, and it loads nothing from other sites. Settings are saved in your browser.
+It is one self-contained file (`index.html`): code, quest data, EXP tables and icons are inside it. It loads only the Inter and Space Grotesk fonts from Google Fonts. Settings are saved in your browser.
+
+Not in the mockup yet: the per-level detail view and the Zeny chart.
 
 ## Credits
 
-Based on the original calculator at [legend17.games/uarocalc](https://legend17.games/uarocalc/), kudos to AngelKiss. Quest data from wiki.uaro.net, EXP tables from rAthena (pre-renewal).
+Based on [legend17.games/uarocalc](https://legend17.games/uarocalc/), kudos to AngelKiss. Quest data from wiki.uaro.net, EXP tables from rAthena (pre-renewal).
 
 ## Publish with GitHub Pages
 
 1. Create a repository and upload `index.html`, `.nojekyll` and this README to the `main` branch.
-2. In the repository, open **Settings → Pages**.
-3. Under **Build and deployment**, choose **Deploy from a branch**, branch `main`, folder `/ (root)`, and save.
-4. After a minute or two the site is live at `https://<your-username>.github.io/<repository-name>/`.
-
-To update the calculator later, replace `index.html` and push.
+2. Open **Settings → Pages**, choose **Deploy from a branch**, branch `main`, folder `/ (root)`, and save.
+3. After a minute or two it is live at `https://<your-username>.github.io/<repository-name>/`.
