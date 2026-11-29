@@ -4,7 +4,7 @@ A redesign mockup of the uaRO repeatable-quest EXP calculator: plan modes in the
 
 It is one self-contained file (`index.html`): code, quest data, EXP tables and icons are inside it. It loads only the Inter and Space Grotesk fonts from Google Fonts. Settings are saved in your browser.
 
-Not in the mockup yet: the per-level detail view and the Zeny chart.
+Includes the per-level detail view (Levels mode), a Zeny chart per character, and Manual advice in both modes.
 
 ## Credits
 

@@ -269,6 +269,44 @@ input[type="range"] { width: 100%; accent-color: var(--poring); }
   .seg--kills button { padding: 4px 8px; }
 }
 
+/* Levels: per-level detail */
+.lvd__btn { margin-left: auto; }
+.lvd { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 4px; border-top: 1px solid var(--line); padding-top: 8px; }
+.lvd__row { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px; align-items: start; font-size: 12.5px; }
+.lvd__lv { font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums; padding-top: 3px; }
+.lvd__opts { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; min-width: 0; }
+.lvd__opt { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 2px 8px 2px 4px; font-variant-numeric: tabular-nums; }
+.lvd__opt img { width: 20px; height: 20px; object-fit: contain; image-rendering: pixelated; }
+.lvd__opt small { color: var(--ink-2); }
+.lvd__opt--best { border-color: var(--good); background: var(--good-soft); }
+.lvd__or { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-2); }
+/* Zeny chart */
+.lane__chart { margin-left: auto; }
+.chartdlg { width: min(980px, calc(100vw - 24px)); max-height: calc(100vh - 40px); border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); padding: 16px; }
+.chartdlg::backdrop { background: rgba(10, 14, 20, .45); }
+.chartdlg__head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.chartdlg__head h2 { margin: 0; font-family: var(--font-display); font-size: 17px; }
+.chart__legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 8px; font-size: 12px; }
+.lg { display: inline-flex; align-items: center; gap: 5px; }
+.lg i { width: 10px; height: 10px; border-radius: 3px; }
+.lg img { width: 18px; height: 18px; object-fit: contain; image-rendering: pixelated; }
+.cwrap { position: relative; overflow-x: auto; }
+.chart { display: block; max-width: none; }
+.chart .cg { stroke: var(--line); stroke-width: 1; }
+.chart .cb { stroke: var(--ink-2); stroke-width: 1; }
+.chart .ct { fill: var(--ink-2); font-size: 11px; font-family: var(--font-body); font-variant-numeric: tabular-nums; }
+.chart .chit { cursor: crosshair; }
+.chart .chit:hover { fill: var(--ink); fill-opacity: .05; }
+.ctip { position: absolute; z-index: 2; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); border-radius: 8px; padding: 6px 10px; font-size: 12px; display: grid; gap: 2px; pointer-events: none; min-width: 170px; }
+.ctip span { display: flex; align-items: center; gap: 6px; }
+.ctip i { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+.ctip em { margin-left: auto; font-style: normal; font-variant-numeric: tabular-nums; font-weight: 600; }
+.ctip__t { border-top: 1px solid var(--line); padding-top: 2px; font-weight: 600; }
+.ctable { max-height: 60vh; overflow: auto; }
+.ctable table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ctable th, .ctable td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--line); }
+.ctable .num { text-align: right; font-variant-numeric: tabular-nums; }
+
 </style>
 </head>
 <body>
@@ -310,6 +348,10 @@ input[type="range"] { width: 100%; accent-color: var(--poring); }
     <div class="drawer__list" id="dlist"></div>
     <div class="drawer__foot"><span class="note">Changes recalculate after a short pause.</span><button class="btn btn--sm" data-act="restore">Restore defaults</button></div>
   </div>
+</dialog>
+<dialog class="chartdlg" id="chartDlg" aria-labelledby="chartTitle">
+  <div class="chartdlg__head"><h2 id="chartTitle">Zeny per level</h2><span><button class="btn btn--sm" id="chartToggle" data-act="chartTable">Show table</button> <button class="btn btn--sm" data-act="closeChart">Close</button></span></div>
+  <div id="chartBody"></div>
 </dialog>
 <div class="toast" id="toast" hidden></div>
 <div class="tour" id="tour" hidden>
@@ -856,7 +898,7 @@ window.COIN_ICON = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAA
       var q = D.quests.filter(function (x) { return x.id === id; })[0];
       if (q.kind === 'item') owned[id] = Math.max(0, (owned[id] || 0) - (p.totals.byQuest[id] * q.count - (p.totals.paid[id] || 0)));
     });
-    return { steps: p.steps, end: p.end, stuck: p.stuck, turns: p.totals.turnIns, zeny: p.totals.zeny, switches: p.totals.switches || 0, trans: s.trans, o: o };
+    return { byLevel: p.totals.byLevel, steps: p.steps, end: p.end, stuck: p.stuck, turns: p.totals.turnIns, zeny: p.totals.zeny, switches: p.totals.switches || 0, trans: s.trans, o: o };
   }
 
   // Levels mode: for each level, the picked quest that needs the fewest items (tie: more EXP), merged into stretches
@@ -867,31 +909,34 @@ window.COIN_ICON = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAA
       r.rows.forEach(function (x) { by[x.level] = x; });
       return { q: q, by: by };
     });
-    var steps = [], turns = 0, zeny = 0;
+    var steps = [], turns = 0, zeny = 0, levels = {}, byLevel = {};
     for (var L = s.bLvl; L < target; L++) {
       var av = sims.filter(function (x) { return x.by[L]; }).sort(function (a, b) { return a.by[L].units - b.by[L].units || b.q.baseExp - a.q.baseExp; });
+      levels[L] = av.map(function (x) { return { q: x.q, units: x.by[L].units, turnIns: x.by[L].turnIns }; });
       if (!av.length) {
         var last = steps[steps.length - 1];
         if (last && last.gap && last.toLvl === L) last.toLvl = L + 1; else steps.push({ gap: true, fromLvl: L, toLvl: L + 1 });
         continue;
       }
       var b = av[0], row = b.by[L], prev = steps[steps.length - 1];
-      if (prev && !prev.gap && prev.quest === b.q && prev.toLvl === L) { prev.toLvl = L + 1; prev.turnIns += row.turnIns; prev.lostB += row.lostB; }
-      else steps.push({ quest: b.q, fromLvl: L, fromExp: 0, toLvl: L + 1, toExp: 0, turnIns: row.turnIns, lostB: row.lostB, zeny: 0, paid: 0, alt: av.length - 1 });
-      turns += row.turnIns;
+      // stock is used level by level, so the chart shows what each level really costs
+      var paidL = 0, zL = 0;
+      if (b.q.kind === 'item') {
+        var needL = row.turnIns * b.q.count, haveL = owned[b.q.id] || 0, useL = Math.min(haveL, needL);
+        owned[b.q.id] = haveL - useL; paidL = needL - useL; zL = paidL * priceOf(b.q);
+      }
+      byLevel[L] = [{ quest: b.q, zeny: zL }];
+      if (prev && !prev.gap && prev.quest === b.q && prev.toLvl === L) { prev.toLvl = L + 1; prev.turnIns += row.turnIns; prev.lostB += row.lostB; prev.paid += paidL; prev.zeny += zL; prev.alt = Math.max(prev.alt, av.length - 1); }
+      else steps.push({ quest: b.q, fromLvl: L, fromExp: 0, toLvl: L + 1, toExp: 0, turnIns: row.turnIns, lostB: row.lostB, zeny: zL, paid: paidL, alt: av.length - 1 });
+      turns += row.turnIns; zeny += zL;
     }
-    steps.forEach(function (stp) {
-      if (stp.gap || stp.quest.kind !== 'item') return;
-      var need = stp.turnIns * stp.quest.count, have = owned[stp.quest.id] || 0, use = Math.min(have, need);
-      owned[stp.quest.id] = have - use; stp.paid = need - use; stp.zeny = stp.paid * priceOf(stp.quest); zeny += stp.zeny;
-    });
     while (steps.length && steps[steps.length - 1].gap) steps.pop();
-    return { steps: steps, end: { bLvl: steps.length ? steps[steps.length - 1].toLvl : s.bLvl }, turns: turns, zeny: zeny, switches: 0, trans: s.trans, o: o };
+    return { levels: levels, byLevel: byLevel, steps: steps, end: { bLvl: steps.length ? steps[steps.length - 1].toLvl : s.bLvl }, turns: turns, zeny: zeny, switches: 0, trans: s.trans, o: o };
   }
 
   // When to pop the Manual (Cheapest only): per level, does it save turn-ins; skip pops that cost more coins than they save
   function manualPlan(ph) {
-    var pct = manualPct(); if (!pct || st.mode !== 'cheap') return null;
+    var pct = manualPct(); if (!pct) return null;
     var mOn = mods(), mOff = Object.assign({}, mOn, { manualBase: 0, manualJob: 0 }), o = ph.o;
     function sim(q, x, to, off) { var n = 0; while (x.bLvl < to && n < 5000 && E.eligible(q, x.bLvl)) { x = E.turnIn(x, q, off[x.bLvl] ? mOff : mOn, o).state; n++; } return { n: n, x: x, ok: x.bLvl >= to }; }
     var rows = [];
@@ -1034,12 +1079,26 @@ window.COIN_ICON = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAA
       }).join('') + '</div>';
   }
 
+  // Levels mode: every picked quest for each level of a stretch, best first
+  function detailHtml(stp, ph) {
+    var rows = '';
+    for (var L = stp.fromLvl; L < stp.toLvl; L++) {
+      var opts = ph.levels[L] || [];
+      rows += '<li class="lvd__row"><span class="lvd__lv">' + L + ' → ' + (L + 1) + '</span><span class="lvd__opts">' + opts.map(function (x, k) {
+        var z = x.q.kind === 'item' ? ' · ' + fmt(x.units * priceOf(x.q)) + ' z' : '';
+        return '<span class="lvd__opt' + (k === 0 ? ' lvd__opt--best' : '') + '"><img src="' + x.q.icon + '" alt="">' + esc(x.q.name) + ' <b>×' + fmt(x.units) + '</b><small>' + fmt(x.turnIns) + ' turn-in' + (x.turnIns === 1 ? '' : 's') + z + '</small></span>';
+      }).join('<span class="lvd__or">or</span>') + '</span></li>';
+    }
+    return '<ul class="lvd">' + rows + '</ul><p class="note">Zeny here is at your WS price, before any stock you own.</p>';
+  }
   function stopHtml(stp, si, ph) {
     if (stp.gap) return '<li class="stop stop--gap"><div class="stop__lv">' + stp.fromLvl + '<small>→ ' + stp.toLvl + '</small></div><div class="stop__card">No quest here. Level up another way.</div></li>';
     var q = stp.quest, pcs = stp.turnIns * units(q);
     var stats = '<span><b>' + fmt(stp.turnIns) + '</b> turn-ins</span><span><b>' + fmt(pcs) + '</b> ' + (q.kind === 'hunt' ? 'kills' : 'pcs') + '</span>' +
       (q.kind === 'item' ? (stp.paid < pcs ? '<span>buy <b>' + fmt(stp.paid) + '</b></span>' : '') + '<span><b>' + fmt(stp.zeny || 0) + '</b> z</span>' : '') +
       (stp.alt ? '<span>' + stp.alt + ' other option' + (stp.alt > 1 ? 's' : '') + '</span>' : '');
+    var key = ph.key + '-' + si, open = st.mode === 'level' && st.openDetail === key;
+    var detailBtn = st.mode === 'level' ? '<button class="btn btn--sm lvd__btn" data-act="detail" data-v="' + key + '" aria-expanded="' + open + '">' + (open ? 'Hide levels' : 'Per level') + '</button>' : '';
     var pills = '';
     if (ph.mg) {
       pills = ph.mg.rows.filter(function (r) { return r.si === si; }).map(function (r) {
@@ -1052,7 +1111,7 @@ window.COIN_ICON = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAA
     var lost = stp.lostB > 0 && stp.lostB > 0.05 * stp.turnIns * q.baseExp ? '<span class="lost">' + short(stp.lostB) + ' EXP lost to the one-level cap</span>' : '';
     return '<li class="stop"><div class="stop__lv">' + stp.fromLvl + '<small>→ ' + stp.toLvl + '</small></div><div class="stop__card">' +
       '<div class="stop__q"><img src="' + q.icon + '" alt=""><b>' + esc(q.name) + '</b><button class="npc" data-copy="' + esc(navi(q)) + '" title="Copy ' + esc(navi(q)) + '">' + esc(q.npc) + '</button></div>' +
-      '<div class="stop__stats">' + stats + '</div>' + (pills ? '<div class="pills">' + pills + '</div>' : '') + lost + '</div></li>';
+      '<div class="stop__stats">' + stats + detailBtn + '</div>' + (pills ? '<div class="pills">' + pills + '</div>' : '') + lost + (open ? detailHtml(stp, ph) : '') + '</div></li>';
   }
 
   function renderRoute(res) {
@@ -1066,11 +1125,13 @@ window.COIN_ICON = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAA
     $('sumbar').innerHTML = stats;
     $('lanes').innerHTML = res.lanes.map(function (lane) {
       var c = lane.c, head = '<div class="lane__head"><h2><span class="char__n" style="--c:' + color(lane.i) + ';background:var(--c)">' + (lane.i + 1) + '</span>' + esc(c.name) + '</h2><span class="muted">' +
-        (c.journey ? 'Full journey · Lv ' + c.bLvl + ' → 99 → rebirth → 99' : (c.trans ? 'Rebirthed · ' : '') + 'Base Lv ' + c.bLvl + ' → ' + c.goal) + '</span></div>';
+        (c.journey ? 'Full journey · Lv ' + c.bLvl + ' → 99 → rebirth → 99' : (c.trans ? 'Rebirthed · ' : '') + 'Base Lv ' + c.bLvl + ' → ' + c.goal) + '</span>' +
+        (lane.phases.some(function (ph) { return ph.zeny > 0; }) ? '<button class="btn btn--sm lane__chart" data-act="chart" data-v="' + lane.i + '">Zeny chart</button>' : '') + '</div>';
       if (lane.msg) return '<section class="lane">' + head + '<div class="empty">' + lane.msg + '</div></section>';
       var body = '';
       if (c.journey && c.bLvl >= 99) body += '<ol class="tl"><li class="stop stop--rebirth"><div class="stop__lv">99<small>rebirth</small></div><div class="stop__card"><b>Rebirth now</b>' + (lane.fee ? '<span>' + fmt(FEE) + ' z</span>' : '') + '</div></li></ol>';
       lane.phases.forEach(function (ph, k) {
+        ph.key = lane.i + '-' + k;
         if (ph.label) body += '<p class="phase">' + ph.label + '</p>';
         var goalLv = c.journey ? 99 : c.goal;
         body += (ph.stuck ? '<p class="warnline">No quest in this tab goes past Lv ' + (ph.end.bLvl - 1) + ', so this part ends at ' + ph.end.bLvl + '.</p>'
@@ -1137,6 +1198,91 @@ window.COIN_ICON = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAA
   function renderAll() { renderTop(); renderSetup(); renderChips(); recalc(); document.body.dataset.pane = st.pane; navPanes(); }
   function navPanes() { document.querySelectorAll('.panes-nav button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === st.pane); }); }
 
+  // ---------- Zeny chart: zeny spent per level, stacked by quest ----------
+  var SERIES = { light: ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'],
+                 dark: ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'] };
+  var chartLane = 0, chartTable = false;
+  function darkMode() {
+    var t = document.documentElement.getAttribute('data-theme');
+    return t ? t === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+  }
+  function chartData(laneIdx) {
+    var lane = last.lanes[laneIdx], bars = [], order = [];
+    lane.phases.forEach(function (ph, k) {
+      var pre = lane.phases.length > 1 && k === 1 ? 'R' : '';
+      Object.keys(ph.byLevel || {}).map(Number).sort(function (a, b) { return a - b; }).forEach(function (L) {
+        var segs = [];
+        ph.byLevel[L].forEach(function (sg) {
+          if (!sg.zeny) return;
+          if (order.indexOf(sg.quest) < 0) order.push(sg.quest);
+          var hit = segs.filter(function (x) { return x.q === sg.quest; })[0];
+          if (hit) hit.z += sg.zeny; else segs.push({ q: sg.quest, z: sg.zeny });
+        });
+        if (segs.length) bars.push({ label: pre + L, lvl: L, rebirth: !!pre, segs: segs, total: segs.reduce(function (a, x) { return a + x.z; }, 0) });
+      });
+    });
+    return { lane: lane, bars: bars, order: order };
+  }
+  function niceStep(max) { var raw = max / 4, pw = Math.pow(10, Math.floor(Math.log10(raw))), n = raw / pw; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * pw; }
+  function openChart(i) { chartLane = i; chartTable = false; drawChart(); $('chartDlg').showModal(); }
+  function drawChart() {
+    var d = chartData(chartLane), pal = SERIES[darkMode() ? 'dark' : 'light'];
+    // 8 colour slots in route order; anything past that folds into Other
+    function slot(q) { var k = d.order.indexOf(q); return k < 8 ? pal[k] : 'var(--ink-2)'; }
+    var legend = d.order.slice(0, 8).map(function (q) { return '<span class="lg"><i style="background:' + slot(q) + '"></i><img src="' + q.icon + '" alt="">' + esc(q.name) + '</span>'; }).join('') +
+      (d.order.length > 8 ? '<span class="lg"><i style="background:var(--ink-2)"></i>Other</span>' : '');
+    var body;
+    if (!d.bars.length) body = '<p class="note">No zeny is spent on this route.</p>';
+    else if (chartTable) {
+      body = '<div class="ctable"><table><thead><tr><th>Level</th><th>Quest</th><th class="num">Zeny</th></tr></thead><tbody>' + d.bars.map(function (b) {
+        return b.segs.map(function (sg, k) { return '<tr><td>' + (k ? '' : (b.rebirth ? 'High ' : '') + b.lvl + ' → ' + (b.lvl + 1)) + '</td><td>' + esc(sg.q.name) + '</td><td class="num">' + fmt(sg.z) + '</td></tr>'; }).join('');
+      }).join('') + '</tbody></table></div>';
+    } else {
+      var W = Math.max(560, d.bars.length * 14 + 70), H = 300, ml = 56, mr = 12, mt = 12, mb = 34, pw = W - ml - mr, ph = H - mt - mb;
+      var max = Math.max.apply(null, d.bars.map(function (b) { return b.total; })), step = niceStep(max), top = Math.ceil(max / step) * step;
+      var bw = pw / d.bars.length, barW = Math.max(3, Math.min(28, bw * 0.72));
+      function y(v) { return mt + ph - v / top * ph; }
+      var grid = '';
+      for (var v = 0; v <= top + 1e-9; v += step) grid += '<line x1="' + ml + '" x2="' + (W - mr) + '" y1="' + y(v) + '" y2="' + y(v) + '" class="cg"/><text x="' + (ml - 8) + '" y="' + (y(v) + 4) + '" class="ct" text-anchor="end">' + short(v) + '</text>';
+      var bars = '', labels = '', hits = '';
+      d.bars.forEach(function (b, k) {
+        var x = ml + k * bw + (bw - barW) / 2, acc = 0;
+        b.segs.forEach(function (sg, j) {
+          var y0 = y(acc), y1 = y(acc + sg.z), h = Math.max(0, y0 - y1 - (j ? 2 : 0)), isTop = j === b.segs.length - 1, r = Math.min(4, barW / 2, h);
+          var yy = y1;
+          bars += isTop && h > 0
+            ? '<path fill="' + slot(sg.q) + '" d="M' + x + ',' + (yy + h) + 'V' + (yy + r) + 'Q' + x + ',' + yy + ' ' + (x + r) + ',' + yy + 'H' + (x + barW - r) + 'Q' + (x + barW) + ',' + yy + ' ' + (x + barW) + ',' + (yy + r) + 'V' + (yy + h) + 'Z"/>'
+            : '<rect fill="' + slot(sg.q) + '" x="' + x + '" y="' + yy + '" width="' + barW + '" height="' + h + '"/>';
+          acc += sg.z;
+        });
+        var every = d.bars.length > 40 ? 10 : 5;
+        if (b.lvl % every === 0 || k === 0) labels += '<text x="' + (x + barW / 2) + '" y="' + (H - mb + 16) + '" class="ct" text-anchor="middle">' + b.label + '</text>';
+        hits += '<rect class="chit" data-k="' + k + '" x="' + (ml + k * bw) + '" y="' + mt + '" width="' + bw + '" height="' + ph + '" fill="transparent"/>';
+      });
+      body = '<div class="cwrap"><svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" role="img" aria-label="Zeny spent per level for ' + esc(d.lane.c.name) + '">' + grid +
+        '<line x1="' + ml + '" x2="' + (W - mr) + '" y1="' + y(0) + '" y2="' + y(0) + '" class="cb"/>' + bars + labels + hits + '</svg><div class="ctip" id="ctip" hidden></div></div>';
+    }
+    $('chartBody').innerHTML = '<div class="chart__legend">' + legend + '</div>' + body;
+    $('chartTitle').textContent = 'Zeny per level · ' + d.lane.c.name;
+    $('chartToggle').textContent = chartTable ? 'Show chart' : 'Show table';
+    var svg = $('chartBody').querySelector('svg');
+    if (!svg) return;
+    svg.addEventListener('mousemove', function (e) {
+      var t = e.target.closest('.chit'), tip = $('ctip');
+      if (!t) { tip.hidden = true; return; }
+      var b = d.bars[+t.dataset.k];
+      tip.innerHTML = '<b>' + (b.rebirth ? 'High ' : 'Lv ') + b.lvl + ' → ' + (b.lvl + 1) + '</b>' + b.segs.map(function (sg) {
+        return '<span><i style="background:' + slot(sg.q) + '"></i>' + esc(sg.q.name) + '<em>' + fmt(sg.z) + ' z</em></span>'; }).join('') +
+        (b.segs.length > 1 ? '<span class="ctip__t">Total<em>' + fmt(b.total) + ' z</em></span>' : '');
+      tip.hidden = false;
+      var wrap = svg.parentElement.getBoundingClientRect(), tw = tip.offsetWidth;
+      var x = e.clientX - wrap.left + svg.parentElement.scrollLeft + 14;
+      if (x + tw > svg.parentElement.scrollLeft + wrap.width) x -= tw + 28;
+      tip.style.left = x + 'px'; tip.style.top = Math.max(0, e.clientY - wrap.top - 20) + 'px';
+    });
+    svg.addEventListener('mouseleave', function () { $('ctip').hidden = true; });
+  }
+
   // ---------- events ----------
   var timer = null;
   function later(ms) { clearTimeout(timer); var b = $('busy'); if (b) b.hidden = false; timer = setTimeout(function () { save(); recalc(); }, ms); }
@@ -1178,6 +1324,10 @@ window.COIN_ICON = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAA
       if (st.offMarket[v]) delete st.offMarket[v]; else st.offMarket[v] = true;
       save(); renderDrawer(); renderChips(); later(400);
     }
+    else if (a === 'detail') { st.openDetail = st.openDetail === v ? null : v; save(); renderRoute(last); }
+    else if (a === 'chart') { openChart(+v); }
+    else if (a === 'chartTable') { chartTable = !chartTable; drawChart(); }
+    else if (a === 'closeChart') { $('chartDlg').close(); }
     else if (a === 'drawer') { renderDrawer(); $('drawer').showModal(); }
     else if (a === 'closeDrawer') { $('drawer').close(); }
     else if (a === 'restore') {
@@ -1220,6 +1370,7 @@ window.COIN_ICON = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAA
     if (e.target.id === 'drange') { st.onlyRange = e.target.checked; save(); renderDrawer(); }
   });
   $('drawer').addEventListener('close', function () { renderSetup(); });
+  $('chartDlg').addEventListener('click', function (e) { if (e.target === $('chartDlg')) $('chartDlg').close(); });
   $('drawer').addEventListener('click', function (e) { if (e.target === $('drawer')) $('drawer').close(); });
 
 
@@ -1239,7 +1390,7 @@ window.COIN_ICON = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAA
       { sel: '[data-sec=route]', pane: 'setup', open: 'route', t: 'Route', b: 'Set your target level here.' + (cheap ? ' Choose whether to save <b>zeny</b> or <b>turn-ins</b>, and how much switching to another NPC must save before the route does it.' : '') },
       { sel: '#quests', pane: 'route', t: 'Quests', b: cheap ? 'Cheapest compares all of these for you. Click a quest to <b>leave it out</b>, for example a map you cannot enter yet. Click it again to bring it back.' : 'Click the quests you are willing to do. The planner then picks the best one for each level.' },
       { sel: '#sumbar', pane: 'route', t: 'Summary', b: 'Totals for all your characters: zeny, turn-ins, NPC switches and Manuals. It stays at the top while you scroll the route.' },
-      { sel: '.stop:not(.stop--gap):not(.stop--rebirth) .stop__card', pane: 'route', t: 'Route steps', b: 'One card per stretch, with the levels on the left. It shows the quest and how many turn-ins and items it takes. Click the <b>NPC name</b> to copy its /navi. With a Manual on, green pills say when to <b>pop it</b>, grey when it adds nothing, orange when it is not worth its coins.' },
+      { sel: '.stop:not(.stop--gap):not(.stop--rebirth) .stop__card', pane: 'route', t: 'Route steps', b: 'One card per stretch, with the levels on the left. It shows the quest and how many turn-ins and items it takes. Click the <b>NPC name</b> to copy its /navi. With a Manual on, green pills say when to <b>pop it</b>, grey when it adds nothing, orange when it is not worth its coins. In Levels, <b>Per level</b> shows every quest option for each level. <b>Zeny chart</b>, next to the character name, shows what each level costs.' },
       { sel: '#shop', pane: 'shop', t: 'Shopping list', b: 'Everything to buy for all characters, with the total cost at the bottom. Tick items off as you buy them, click a name to copy it for a vendor search, or use <b>Copy list</b>.' },
       { sel: '#guideBtn', pane: 'route', t: 'You are set', b: 'Open this guide again any time with <b>Guide</b>. Your settings are saved in this browser.' }
     ];
