@@ -1,6 +1,6 @@
 # UaRO Quest Planner (redesign mockup)
 
-A redesign mockup of the uaRO repeatable-quest EXP calculator: plan modes in the top bar, a setup rail, the route as a timeline with Manual pills, a shopping list, a prices and stock drawer, and a step-by-step guide (button **Guide**).
+A redesign mockup of the uaRO repeatable-quest EXP calculator: plan modes in the top bar, a setup rail, the route as a timeline with where to pop your first Manual, a shopping list, a prices and stock drawer, and a step-by-step guide (button **Guide**).
 
 It is one self-contained file (`index.html`): code, quest data, EXP tables and icons are inside it. It loads only the Inter and Space Grotesk fonts from Google Fonts. Settings are saved in your browser.
 

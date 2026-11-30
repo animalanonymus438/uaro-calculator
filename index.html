@@ -306,6 +306,10 @@ input[type="range"] { width: 100%; accent-color: var(--poring); }
 .ctable table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .ctable th, .ctable td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--line); }
 .ctable .num { text-align: right; font-variant-numeric: tabular-nums; }
+/* One marker: where to pop the first Manual */
+.popmark { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 12.5px; color: var(--ink); background: var(--good-soft); border: 1px solid var(--good); border-radius: 8px; padding: 5px 10px; }
+.popmark b { color: var(--good); }
+.popmark .coinimg { width: 20px; height: 20px; }
 
 </style>
 </head>
@@ -874,6 +878,7 @@ window.COIN_ICON = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAA
   function coinWorth() { var s = Number(st.coinSell) || 0; return s > 0 ? s : Math.max(0, Number(st.coinPrice) || 0); }
   function manualPct() { return st.manual === 'm100' ? 100 : st.manual === 'm50' ? 50 : 0; }
   function mods() { var m = manualPct(); return { questRate: 1, weekend: st.weekend, weekendMul: 1.5, guildTax: 0, manualBase: m, manualJob: m }; }
+  function fmtTime(min) { min = Math.round(min); var h = Math.floor(min / 60), m = min % 60; return h ? h + 'h' + (m ? ' ' + m + 'm' : '') : m + 'm'; }
   function minutes() { return Math.max(0.05, Number(st.tab === 'hunt' ? st.minHunt : st.minItem) || 0.5); }
   function startOf(c) {
     return c.journey ? { trans: false, jobId: 'second', bLvl: clamp(c.bLvl, 1, 99), bExp: 0, jLvl: 1, jExp: 0 }
@@ -958,24 +963,15 @@ window.COIN_ICON = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAA
         else rows.push({ si: si, q: q, from: L, to: L + 1, use: use, need: use, turns: per[L] || 0, start: at[L] || x0 });
       }
     });
-    rows.forEach(function (r) {
-      if (!r.need) return;
-      var y = r.start, n = 0;
-      while (y.bLvl < r.to && n < 5000 && E.eligible(r.q, y.bLvl)) { y = E.turnIn(y, r.q, mOff, o).state; n++; }
-      r.saveT = Math.max(0, n - r.turns); r.saveZ = r.q.kind === 'item' ? r.saveT * r.q.count * priceOf(r.q) : 0;
-    });
-    var per = minutes(), manualZ = pct === 100 ? MCOINS * coinWorth() : 0, pops = 0;
-    function timeline() {
-      var rem = 0; pops = 0;
-      rows.forEach(function (r) { r.pops = 0; for (var k = 0; k < r.turns; k++) { if (r.use && rem <= 1e-9) { pops++; r.pops++; rem = MMIN; } rem = Math.max(0, rem - per); } });
-    }
-    timeline();
-    if (manualZ > 0) for (var it = 0; it < 6; it++) {
-      var changed = false;
-      rows.forEach(function (r) { if (r.use && r.pops > 0 && r.saveZ < r.pops * manualZ) { r.use = false; r.skipped = true; r.would = r.pops; changed = true; } });
-      if (!changed) break; timeline();
-    }
-    return { rows: rows, pops: pops, coins: pct === 100 ? pops * MCOINS : 0, manualZ: manualZ };
+    // Pop the first Manual at the first level where it saves turn-ins, then keep it running to the end.
+    // Manuals needed = minutes from that turn-in to the end of this part ÷ 30, rounded up.
+    var k0 = -1;
+    for (var k = 0; k < rows.length; k++) { if (rows[k].need) { k0 = k; break; } }
+    if (k0 < 0) return { first: null, pops: 0, coins: 0, minutes: 0 };
+    var turnsLeft = 0;
+    for (k = k0; k < rows.length; k++) turnsLeft += rows[k].turns;
+    var mins = turnsLeft * minutes(), pops = Math.ceil(mins / MMIN - 1e-9);
+    return { first: { si: rows[k0].si, lvl: rows[k0].from }, pops: pops, coins: pct === 100 ? pops * MCOINS : 0, minutes: mins };
   }
 
   function compute() {
@@ -1100,18 +1096,15 @@ window.COIN_ICON = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAA
     var key = ph.key + '-' + si, open = st.mode === 'level' && st.openDetail === key;
     var detailBtn = st.mode === 'level' ? '<button class="btn btn--sm lvd__btn" data-act="detail" data-v="' + key + '" aria-expanded="' + open + '">' + (open ? 'Hide levels' : 'Per level') + '</button>' : '';
     var pills = '';
-    if (ph.mg) {
-      pills = ph.mg.rows.filter(function (r) { return r.si === si; }).map(function (r) {
-        var lv = 'Lv ' + r.from + '–' + r.to;
-        if (r.skipped) return '<span class="pill pill--skip" title="Saves ' + fmt(r.saveZ) + ' z, needs ' + r.would + ' Manual(s) = ' + fmt(r.would * ph.mg.manualZ) + ' z of coins">' + lv + ' · skip Manual</span>';
-        if (r.use) return '<span class="pill pill--pop">' + lv + ' · ' + (r.pops ? 'pop Manual ×' + r.pops : 'Manual still running') + '</span>';
-        return '<span class="pill pill--none">' + lv + ' · no Manual needed</span>';
-      }).join('');
+    if (ph.mg && ph.mg.first && ph.mg.first.si === si) {
+      var mg = ph.mg;
+      pills = '<span class="popmark">' + (mg.coins ? coinImg() : '') + '<b>Pop your first Manual at Lv ' + mg.first.lvl + '</b> and keep it running · ' +
+        mg.pops + ' Manual' + (mg.pops === 1 ? '' : 's') + ' for about ' + fmtTime(mg.minutes) + (mg.coins ? ' = ' + fmt(mg.coins) + ' Poring Coins' : '') + '</span>';
     }
     var lost = stp.lostB > 0 && stp.lostB > 0.05 * stp.turnIns * q.baseExp ? '<span class="lost">' + short(stp.lostB) + ' EXP lost to the one-level cap</span>' : '';
     return '<li class="stop"><div class="stop__lv">' + stp.fromLvl + '<small>→ ' + stp.toLvl + '</small></div><div class="stop__card">' +
       '<div class="stop__q"><img src="' + q.icon + '" alt=""><b>' + esc(q.name) + '</b><button class="npc" data-copy="' + esc(navi(q)) + '" title="Copy ' + esc(navi(q)) + '">' + esc(q.npc) + '</button></div>' +
-      '<div class="stop__stats">' + stats + detailBtn + '</div>' + (pills ? '<div class="pills">' + pills + '</div>' : '') + lost + (open ? detailHtml(stp, ph) : '') + '</div></li>';
+      '<div class="stop__stats">' + stats + detailBtn + '</div>' + pills + lost + (open ? detailHtml(stp, ph) : '') + '</div></li>';
   }
 
   function renderRoute(res) {
@@ -1386,11 +1379,11 @@ window.COIN_ICON = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAA
       { sel: '#chars', pane: 'route', t: 'Your characters', b: 'Each chip is one character with its own level and goal. Click a chip to edit that character, or <b>+ Add</b> to plan several at once. Prices, stock and bonuses are shared.' },
       { sel: '[data-sec=char]', pane: 'setup', open: 'char', t: 'Character', b: 'Drag the slider to your current Base Lv. Tick <b>Already rebirthed</b> for a High character, or <b>Full journey</b> to plan to 99, rebirth, and 1 → 99 again.' },
       { sel: '[data-sec=bonus]', pane: 'setup', open: 'bonus', t: 'Bonuses', b: 'Weekend, Manual and Discount change your EXP and prices. With a Manual on, set <b>minutes per turn-in</b> so the planner can count how many Manuals you need.' },
-      { sel: '#pricescard', pane: 'setup', t: 'Prices & stock', b: '<b>Edit</b> opens a panel to set each item\'s <b>WS price</b> (what vendors sell it for, so what you pay), how many you already own (those are used first) and its <b>WB price</b> (what buy orders pay when you sell). You can search by name or item ID. If nobody sells an item right now, switch it to <b>Not on market</b> and every route leaves it out. The Poring Coin value decides whether a Manual is worth popping.' },
+      { sel: '#pricescard', pane: 'setup', t: 'Prices & stock', b: '<b>Edit</b> opens a panel to set each item\'s <b>WS price</b> (what vendors sell it for, so what you pay), how many you already own (those are used first) and its <b>WB price</b> (what buy orders pay when you sell). You can search by name or item ID. If nobody sells an item right now, switch it to <b>Not on market</b> and every route leaves it out. The Poring Coin value shows what your Manuals are worth in zeny.' },
       { sel: '[data-sec=route]', pane: 'setup', open: 'route', t: 'Route', b: 'Set your target level here.' + (cheap ? ' Choose whether to save <b>zeny</b> or <b>turn-ins</b>, and how much switching to another NPC must save before the route does it.' : '') },
       { sel: '#quests', pane: 'route', t: 'Quests', b: cheap ? 'Cheapest compares all of these for you. Click a quest to <b>leave it out</b>, for example a map you cannot enter yet. Click it again to bring it back.' : 'Click the quests you are willing to do. The planner then picks the best one for each level.' },
       { sel: '#sumbar', pane: 'route', t: 'Summary', b: 'Totals for all your characters: zeny, turn-ins, NPC switches and Manuals. It stays at the top while you scroll the route.' },
-      { sel: '.stop:not(.stop--gap):not(.stop--rebirth) .stop__card', pane: 'route', t: 'Route steps', b: 'One card per stretch, with the levels on the left. It shows the quest and how many turn-ins and items it takes. Click the <b>NPC name</b> to copy its /navi. With a Manual on, green pills say when to <b>pop it</b>, grey when it adds nothing, orange when it is not worth its coins. In Levels, <b>Per level</b> shows every quest option for each level. <b>Zeny chart</b>, next to the character name, shows what each level costs.' },
+      { sel: '.stop:not(.stop--gap):not(.stop--rebirth) .stop__card', pane: 'route', t: 'Route steps', b: 'One card per stretch, with the levels on the left. It shows the quest and how many turn-ins and items it takes. Click the <b>NPC name</b> to copy its /navi. With a Manual on, one card says where to <b>pop your first Manual</b> and how many you need from there. In Levels, <b>Per level</b> shows every quest option for each level. <b>Zeny chart</b>, next to the character name, shows what each level costs.' },
       { sel: '#shop', pane: 'shop', t: 'Shopping list', b: 'Everything to buy for all characters, with the total cost at the bottom. Tick items off as you buy them, click a name to copy it for a vendor search, or use <b>Copy list</b>.' },
       { sel: '#guideBtn', pane: 'route', t: 'You are set', b: 'Open this guide again any time with <b>Guide</b>. Your settings are saved in this browser.' }
     ];
